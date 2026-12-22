@@ -102,3 +102,12 @@ Por ultimo, la operacion de decalar permite al usuario obtener datos que aun con
 
 Las llamadas a la misma tabla siempre reciben el mismo decalaje, con una semilla controlada internamente. El administrador del sistema puede hacer que una tabla nueva reciba la misma semilla que otra anterior usando una opcion del comando PATCH. Por otra parte, si la tabla lo permite, el usuario puede solicitar que sea decalada con la clave de cualquier otra tabla, indicandolo mediante el parametro _seed_
 
+
+#### Mapa de decalado con desplazamiento acotado
+
+Novedad y estado: `decalar` admite como opcion un mapa con desplazamiento maximo configurable e intervalos
+certificados para las esperas; las matematicas son estandar, la aplicacion es propia de este repositorio y
+esta sin revisar. Derivacion, uso y limites en [DECALAJE.md](DECALAJE.md). La opcion `familia` de PATCH copia
+la semilla y el mapa de otra tabla. El parametro _seed_ de `decalar` citado arriba no esta implementado.
+
+```curl -k -X PATCH "https://193.146.116.108/tabla/BiziSimpleHist?mapa=acotado&M=4096&delta=1024" -H "Authorization: Basic ...."```

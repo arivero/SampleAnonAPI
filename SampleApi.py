@@ -21,6 +21,7 @@ hasher=pyhash.city_64()
 #consider xxhash? https://pypi.org/project/xxhash/  
 #Cityhash? Others? https://www.reddit.com/r/programming/comments/700xiv/xxhash_extremely_fast_noncryptographic_hash/
 import statistics #or numpy
+import decalaje #mapa de decalado con desplazamiento acotado, ver DECALAJE.md
 
 
 ###### The peewee ORM
@@ -297,7 +298,23 @@ class Table:
               name: familia
               schema:
                   type: string
-              description: tabla de la que copia las seeds
+              description: tabla de la que copia la semilla y el mapa de decalado
+            - in: query
+              name: mapa
+              schema:
+                  type: string
+                  enum: [actual, acotado]
+              description: mapa de decalado (default actual)
+            - in: query
+              name: M
+              schema:
+                  type: integer
+              description: mapa acotado, separacion entre nodos en segundos (default 4096)
+            - in: query
+              name: delta
+              schema:
+                  type: integer
+              description: mapa acotado, desplazamiento maximo en segundos, menor que M/2 (default M/4)
         responses:
            '200':
              description: resultado de la operacion
@@ -323,6 +340,25 @@ class Table:
               if len(tiempos)==2:
                  tiempos.append(2*tiempos[1])     
               info["geoDeltas"]=tiempos 
+            familia=req.params.get("familia",'')
+            opciones=[req.params.get(k,'') for k in ("mapa","M","delta")]
+            try:
+              if familia:
+                if not isinstance(familia,str):   #falcon convierte "a,b" en lista
+                  raise ValueError("familia admite una sola tabla")
+                if any(opciones):
+                  raise ValueError("familia copia el mapa: no admite mapa, M ni delta")
+                try:
+                  infoFamilia=Sheet.get(Sheet.name==familia).info
+                except DoesNotExist:
+                  raise ValueError("no existe la tabla familia "+familia)
+                info["baseSeed"]=infoFamilia["baseSeed"]
+                info["mapa"]=infoFamilia.get("mapa",{"tipo":"actual"})
+              elif any(opciones):
+                info["mapa"]=decalaje.configura(info.get("mapa"),*opciones)
+            except (ValueError,TypeError) as e:
+              resp.body=json.dumps({"error":str(e)})
+              return
             info["nlineas"]=t.lines.count() #esto igual habria que ponerlo en subproceso
             t.info=info            
             t.save()
@@ -770,6 +806,7 @@ class Decala:
                     base=base.where(Lines.fechaBase<finalrango)
 
             base=base.limit(100000)
+            mapa=baseTable.info.get("mapa") or {"tipo":"actual"}
             response=[]
             import random #HABRIA QUE USAR HASH PARA REPRODUCIR CADA COORDENADA
             for row in base:
@@ -781,6 +818,13 @@ class Decala:
                             coordBase+= random.randrange(baseTable.info["geoDeltas"][2])
                             line[x]=coordBase / 3600
                         elif baseTable.blurDict[x]=="tiempo":
+                            if mapa["tipo"]=="acotado":
+                                try:
+                                    fecha=decalaje.decala_fecha(parse(line[x]),seed,mapa["M"],mapa["delta"])
+                                    line[x]=fecha.isoformat()
+                                except (ValueError,OverflowError,TypeError):
+                                    line[x]=None #una fecha inventada no cumpliria las cotas
+                                continue
                             try:
                                 fecha=parse(line[x])
                             except:
@@ -791,7 +835,8 @@ class Decala:
                             line[x]=fecha.isoformat()
 
                 response.append(line)
-            resp.body=json.dumps({"data":response,"numlines":len(response)},indent=2)
+            resp.body=json.dumps({"data":response,"numlines":len(response),
+                                  "mapa":decalaje.metadatos(mapa,seed)},indent=2)
         else:
             resp.body=json.dumps({"warning":"la tabla existe pero no esta activa"})
 decala_r=Decala()
@@ -814,7 +859,8 @@ class Info:
           if not "DELETED" in row.name and row.estado=="activa":
                     respuesta.append({"tabla":row.name, "descr":row.info["descripcion"],
                          "campos":row.fields, "timeDeltas": row.info["timeDeltas"],
-                        "redondeos":row.blurDict, "pseudonimizados":[x for x in row.idsKeys]})
+                        "redondeos":row.blurDict, "pseudonimizados":[x for x in row.idsKeys],
+                         "mapa": decalaje.metadatos(row.info.get("mapa"),row.info.get("baseSeed",""))})
         resp.body=json.dumps(respuesta,indent=2)
 manage_resource=Info()
 app.add_route("/api/info/",manage_resource)
