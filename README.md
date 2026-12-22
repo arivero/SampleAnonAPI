@@ -35,6 +35,13 @@ Un usuario cualquiera puede obter informacion de las tablas activas usando `info
 curl -k -X GET "https://193.146.116.108/api/info/" -H "accept: */*"
 ```
 
+### Estructura del codigo
+
+`SampleApi.py` es el punto de entrada (`gunicorn ... SampleApi:app`) y solo registra las rutas. La base de datos esta en
+`modelos.py`, la aplicacion falcon en `aplicacion.py`, la autenticacion en `auth.py`, la insercion en `lotes.py`, la salida
+CSV en `flujos.py`, los mapas temporales en `mapas.py` y `decalaje.py`, y cada recurso en su modulo: `tabla.py`, `muestra.py`,
+`agrega.py` (con sus opciones en `agregacion.py`), `decala.py` e `info.py`. Las pruebas se describen en [PRUEBAS.md](PRUEBAS.md).
+
 ### Instalacion
 
 Las dependencias son las que se ven en las cabeceras: peewee, falcon, etcetera. La Base de Datos que estamos usando es Postgresql,
@@ -96,18 +103,35 @@ La llamada de agregacion tiene un parametro extra, `factor=`, que permite obtene
 
 y obtendremos cestos que pueden emplearse para ilustrar un histograma o para fits a distribuciones. El codigo de ejemplo intenta ademas hacer fits de cada cesto individual a varias distribuciones continuas, lo que contribuye a que el tiempo de respuesta pueda ser de entre uno y dos minutos incluso sin fallo de memoria.
 
+#### Opciones de agregacion
+
+`agregar` admite ademas seleccion de columnas (`grupos`, `columnas`), escalas superiores a la del administrador
+(`escalaTiempo`, `escalaGeo`), estadisticos de numpy (`estadisticos`, `cuantiles`), ajuste de Poisson a los recuentos
+temporales (`poisson=1`) y un tamaño minimo de grupo opcional (`PATCH ...?minGrupo=5`). Reglas y limites en
+[AGREGACION.md](AGREGACION.md). Sin revisar.
+
+#### Consultas estilo OData
+
+`sample` y `agregar` admiten un subconjunto de las opciones de URL de OData (`$select`, `$filter`, `$top`, `$apply=groupby`).
+Eleccion del estandar, subconjunto y limites en [CONSULTAS.md](CONSULTAS.md). Sin revisar.
+
 Por ultimo, la operacion de decalar permite al usuario obtener datos que aun con un ruido añadido garantizan el orden cronologico, y asi permiten estudiar trasbordos u otros usos secuenciales.
 
 ```curl -k -X GET "https://193.146.116.108/decalar/BiziSimpleHist/?interval=2400&from=20140202" -H "accept: application/json"```
 
-Las llamadas a la misma tabla siempre reciben el mismo decalaje, con una semilla controlada internamente. El administrador del sistema puede hacer que una tabla nueva reciba la misma semilla que otra anterior usando una opcion del comando PATCH. Por otra parte, si la tabla lo permite, el usuario puede solicitar que sea decalada con la clave de cualquier otra tabla, indicandolo mediante el parametro _seed_
+Las llamadas a la misma tabla siempre reciben el mismo decalaje, con una semilla controlada internamente. El administrador del sistema puede hacer que una tabla nueva reciba la misma semilla que otra anterior usando una opcion del comando PATCH. El usuario no puede elegir la semilla.
 
+
+#### Tablas enlazadas y rotacion de semillas
+
+Solo el administrador enlaza tablas (`PATCH ...?familia=`), puede cerrar una semilla (`enlazable=no`) y rotarla
+(`rotar=tabla` o `rotar=familia`). Politica completa y limites en [ENLACES.md](ENLACES.md). Sin revisar.
 
 #### Mapa de decalado con desplazamiento acotado
 
 Novedad y estado: `decalar` admite como opcion un mapa con desplazamiento maximo configurable e intervalos
 certificados para las esperas; las matematicas son estandar, la aplicacion es propia de este repositorio y
 esta sin revisar. Derivacion, uso y limites en [DECALAJE.md](DECALAJE.md). La opcion `familia` de PATCH copia
-la semilla y el mapa de otra tabla. El parametro _seed_ de `decalar` citado arriba no esta implementado.
+la semilla y el mapa de otra tabla.
 
 ```curl -k -X PATCH "https://193.146.116.108/tabla/BiziSimpleHist?mapa=acotado&M=4096&delta=1024" -H "Authorization: Basic ...."```

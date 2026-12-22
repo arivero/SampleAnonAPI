@@ -1,4 +1,4 @@
-"""PATCH y /decalar de SampleApi.py con falcon, peewee y pyhash sustituidos por maquetas
+"""PATCH y /decalar de la API con falcon, peewee y pyhash sustituidos por maquetas
 (no hace falta servidor ni base de datos).
 
 Ejecutar con: python3 -m unittest test_api_decalar -v
@@ -10,6 +10,10 @@ import sys
 import types
 import unittest
 from unittest import mock
+
+
+MODULOS = ("SampleApi", "agrega", "agregacion", "aplicacion", "auth", "decala", "enlaces", "flujos", "info", "lotes", "mapas",
+           "modelos", "muestra", "odata", "tabla")
 
 
 class Cualquiera(mock.MagicMock):
@@ -39,6 +43,9 @@ def carga_api():
         "falcon_apispec": modulo("falcon_apispec", FalconPlugin=Cualquiera()),
         "falcon_cors": modulo("falcon_cors", CORS=Cualquiera()),
         "crypt": modulo("crypt"),
+        "numpy": modulo("numpy"),
+        "scipy": modulo("scipy"),
+        "scipy.stats": modulo("scipy.stats"),
         "dateutil": modulo("dateutil"),
         "dateutil.parser": modulo("dateutil.parser", parse=datetime.datetime.fromisoformat),
         "ciso8601": modulo("ciso8601", parse_datetime=datetime.datetime.fromisoformat),
@@ -49,8 +56,10 @@ def carga_api():
                                          ArrayField=campo, BinaryJSONField=campo, JSONField=campo),
     }
     with mock.patch.dict(sys.modules, maquetas):
-        sys.modules.pop("SampleApi", None)
-        return importlib.import_module("SampleApi")
+        for nombre in MODULOS:
+            sys.modules.pop(nombre, None)
+        importlib.import_module("SampleApi")
+        return types.SimpleNamespace(**{n: sys.modules[n] for n in MODULOS})
 
 
 class Api(unittest.TestCase):
@@ -74,14 +83,14 @@ class Api(unittest.TestCase):
                 raise DoesNotExist
             return self.tablas[nombre]
         Sheet.get.side_effect = get
-        self.api.Sheet = Sheet
-        self.api.UploadLog = Cualquiera()
+        self.api.tabla.Sheet = self.api.decala.Sheet = Sheet
+        self.api.tabla.UploadLog = Cualquiera()
 
     def llama(self, metodo, tabla, **params):
         resp = types.SimpleNamespace(body=None)
         req = types.SimpleNamespace(params=params)
         extra = ("admin",) if metodo == "on_patch" else ()
-        recurso = self.api.Table() if metodo == "on_patch" else self.api.Decala()
+        recurso = self.api.tabla.Table() if metodo == "on_patch" else self.api.decala.Decala()
         getattr(recurso, metodo)(req, resp, tabla, *extra)
         return json.loads(resp.body)
 

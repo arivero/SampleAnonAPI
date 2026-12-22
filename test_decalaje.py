@@ -155,8 +155,8 @@ class MapaConSemilla(unittest.TestCase):
 
 class MapaActual(unittest.TestCase):
     def test_propiedades_de_move(self):
-        """Ejecuta move() tal como esta en SampleApi.py con un hash elegido."""
-        with open(os.path.join(AQUI, "SampleApi.py"), encoding="utf-8") as fh:
+        """Ejecuta move() tal como esta en mapas.py con un hash elegido."""
+        with open(os.path.join(AQUI, "mapas.py"), encoding="utf-8") as fh:
             arbol = ast.parse(fh.read())
         nodo = [n for n in arbol.body if isinstance(n, ast.FunctionDef) and n.name == "move"]
         import sys
@@ -164,7 +164,7 @@ class MapaActual(unittest.TestCase):
         u = {M: M // 2 - 1, 2 * M: -M // 2}
         entorno = {"sys": sys,
                    "hasher": lambda b, seed: u.get(int.from_bytes(b, sys.byteorder), 0) + M // 2}
-        exec(compile(ast.Module(body=nodo, type_ignores=[]), "SampleApi.py", "exec"), entorno)
+        exec(compile(ast.Module(body=nodo, type_ignores=[]), "mapas.py", "exec"), entorno)
         move = entorno["move"]
         # un intervalo real de M segundos se publica como 1 segundo
         self.assertEqual(move(2 * M) - move(M), 1)

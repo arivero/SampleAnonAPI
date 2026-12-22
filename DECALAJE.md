@@ -107,7 +107,7 @@ reconstruccion:
   filas con la hora redondeada: combinando consultas se puede acotar el instante real;
 - cambiar el mapa de una tabla ya publicada permite cruzar las dos versiones.
 
-La politica de permisos y de rotacion de semillas sigue abierta (ticket #5).
+La politica de permisos y de rotacion de semillas esta en [ENLACES.md](ENLACES.md).
 
 ## Otras familias monotonas
 
